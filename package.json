@@ -1,0 +1,40 @@
+{
+  "name": "@dsh-external/dsh-vendor-bypass",
+  "version": "0.1.0",
+  "description": "让厂商 API 直连、不走 DevSidecar 本地代理：根治 dsh 的 Connection error. 与 workbuddy 502 (http 0)",
+  "private": false,
+  "type": "module",
+  "main": "./lib/index.js",
+  "types": "./lib/types/index.d.ts",
+  "files": [
+    "lib"
+  ],
+  "license": "BSD-3-Clause",
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.0.1-rc <2",
+    "cordis": ">=4.0.0-rc <5",
+    "@deepseek-ai/schemastery": "^3.18.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.3",
+    "typescript": "^5.9.0"
+  },
+  "scripts": {
+    "build": "bash scripts/build.sh",
+    "verify": "node scripts/verify.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "verify:integration": "node scripts/verify-integration.mjs",
+    "test": "npm run verify && npm run verify:integration"
+  },
+  "keywords": [
+    "dsh",
+    "proxy",
+    "no-proxy",
+    "devsidecar",
+    "vendor-bypass"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nevercanner/dsh-vendor-bypass.git"
+  }
+}
