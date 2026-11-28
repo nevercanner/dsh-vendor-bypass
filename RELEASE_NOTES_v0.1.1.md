@@ -80,9 +80,19 @@ tool_vendor_bypass_status
 
 ## 怎么装
 
+**注意：本包没有发布到 npm**（`@dsh-external/*` 整个 scope 在 npm 上都不存在，
+`npm view @dsh-external/dsh-vendor-bypass` 返回 404）。分发方式是 GitHub Release。
+
 ```bash
 git clone https://github.com/nevercanner/dsh-vendor-bypass.git
 cd dsh-vendor-bypass && npm install && npm run build
+```
+
+或者直接用 Release 的源码包（已含编译好的 `lib/`，不用 build）：
+
+```bash
+gh release download v0.1.1 --repo nevercanner/dsh-vendor-bypass --pattern '*.tar.gz'
+tar xzf dsh-vendor-bypass-*.tar.gz
 ```
 
 然后在 `C:\Users\HUAWEI\.dsh\profiles\desktop\package.json` 加：
@@ -94,4 +104,11 @@ cd dsh-vendor-bypass && npm install && npm run build
 "dsh": { "profile": { "bundles": ["@dsh-external/dsh-vendor-bypass"] } }
 ```
 
-重启 DSH 即生效 —— 厂商 API 直连，GitHub 等仍走 DevSidecar。
+重启 DSH 即生效 —— 厂商 API 不走 DevSidecar 代理（直连网络），GitHub / npm registry 等仍走 DevSidecar。
+
+### 为什么用 `link:` 而不是 `npm install <tarball>`
+
+`npm install <本地目录>` 建的是**软链**，ESM 会从软链指向的真实路径解析依赖。
+v0.1.1 之前 `@deepseek-ai/schemastery` 被放在 `peerDependencies` 里，
+从软链真实路径解析时找不到它 → `ERR_MODULE_NOT_FOUND`。
+v0.1.1 已把它改成 `dependencies`，装的时候一定会被带上。

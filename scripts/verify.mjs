@@ -457,6 +457,19 @@ check('bundle patch 文件存在', existsSync(patchFile), patchFile)
 const patchText = existsSync(patchFile) ? readFileSync(patchFile, 'utf8') : ''
 check('bundle patch 插入本插件行', patchText.includes('dsh-vendor-bypass') && patchText.includes('@dsh-external/dsh-vendor-bypass'), '')
 check('package.json files 收录 bundle patch 文件', Array.isArray(pkg?.files) && pkg.files.includes('cordis.patch.yml'), JSON.stringify(pkg?.files))
+section('发布产物可安装性（装得上、跑得起来吗）')
+// 踩过的坑：把 @deepseek-ai/schemastery 放在 peerDependencies 里时，
+// 用 `npm install <本地目录>`（DSH profile 用的正是 link: 软链）装出来的副本，
+// ESM 会从软链指向的真实路径解析依赖，而那个目录没有 node_modules，
+// 于是 lib/index.js import schemastery 直接 ERR_MODULE_NOT_FOUND。
+// schemastery 是运行时真依赖（src/index.ts import z from ...），必须放 dependencies。
+const pkgJson = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8'))
+check('schemastery 在 dependencies（运行时真依赖，不能只当 peer）', pkgJson?.dependencies?.['@deepseek-ai/schemastery'] !== undefined, JSON.stringify(pkgJson?.dependencies))
+check('dsh-tools 仍是 peerDependency（宿主提供工具注册 API）', pkgJson?.peerDependencies?.['@deepseek-ai/dsh-tools'] !== undefined, JSON.stringify(pkgJson?.peerDependencies))
+check('peerDependencies 里不再有 schemastery（避免装出半残副本）', pkgJson?.peerDependencies?.['@deepseek-ai/schemastery'] === undefined, '')
+const srcText = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'index.ts'), 'utf8')
+check('源码确实 import 了 schemastery（证明它不是可选项）', srcText.includes("from '@deepseek-ai/schemastery'"), '')
+check('files 收录 cordis.patch.yml（bundle 装配契约的另一半）', pkgJson?.files?.includes('cordis.patch.yml') === true, JSON.stringify(pkgJson?.files))
 console.log(`\n${results.length - failed}/${results.length} 通过`)
 if (failed > 0) {
   console.error(`${failed} 项断言失败`)

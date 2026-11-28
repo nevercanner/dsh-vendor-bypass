@@ -1,6 +1,6 @@
 {
   "name": "@dsh-external/dsh-vendor-bypass",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "让厂商 API 直连、不走 DevSidecar 本地代理：根治 dsh 的 Connection error. 与 workbuddy 502 (http 0)",
   "private": false,
   "type": "module",
@@ -13,8 +13,7 @@
   "license": "BSD-3-Clause",
   "peerDependencies": {
     "@deepseek-ai/dsh-tools": ">=0.0.1-rc <2",
-    "cordis": ">=4.0.0-rc <5",
-    "@deepseek-ai/schemastery": "^3.18.2"
+    "cordis": ">=4.0.0-rc <5"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",
@@ -42,5 +41,8 @@
     "bundle": {
       "patch": "./cordis.patch.yml"
     }
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "^3.18.2"
   }
 }

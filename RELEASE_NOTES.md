@@ -41,12 +41,26 @@ npm test          # verify 57/57 + verify-integration 全通过
 
 ## 怎么装
 
-放进 profile 的 `package.json` dependencies + `dsh.profile.bundles`，并在 `cordis.patch.yml` 追加：
+**本包没有发布到 npm**（`@dsh-external/*` 整个 scope 在 npm 上都是 404），
+分发方式是 GitHub Release。两种拿法：
 
-```yaml
-- id: dsh-vendor-bypass
-  name: "@dsh-external/dsh-vendor-bypass"
-  config: {}
+```bash
+# A. 源码（含 src/，需要自己 build）
+git clone https://github.com/nevercanner/dsh-vendor-bypass.git
+cd dsh-vendor-bypass && npm install && npm run build
+
+# B. Release 源码包（已含编译好的 lib/，不用 build）
+gh release download v0.1.1 --repo nevercanner/dsh-vendor-bypass --pattern '*.tar.gz'
+tar xzf dsh-vendor-bypass-*.tar.gz
+```
+
+放进 profile 的 `package.json` dependencies + `dsh.profile.bundles`：
+
+```json
+"dependencies": {
+  "@dsh-external/dsh-vendor-bypass": "link:<你的路径>/dsh-vendor-bypass"
+},
+"dsh": { "profile": { "bundles": ["@dsh-external/dsh-vendor-bypass"] } }
 ```
 
 然后重启宿主（或 `dev_reload_package`）。用 `tool_vendor_bypass_status` 复查。
