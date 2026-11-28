@@ -1,0 +1,57 @@
+## 病灶
+
+DevSidecar 本地代理（`HTTP_PROXY=http://127.0.0.1:31181`）把**所有**厂商 API 流量一起劫持走，代理侧间歇 `read ECONNRESET`。因为厂商 API 和 GitHub 走的是同一条代理链，所以一次代理抖动同时产出两个报错：
+
+- `Connection error.` —— `dsh-llm` 直连厂商域名的路径
+- `502: {"message":"workbuddy upstream server (http 0): transport error: TypeError: fetch failed"}` —— workbuddy 的 loopback OpenAI 兼容 shim 路径（`result.status === 0` → 消息里拼出 `(http 0)`）
+
+**为什么上一次"专门修过"还是会复发**：那次修的是注册表 `HKCU\Environment` 里的 `NO_PROXY`（那份清单确实写进去了），但 Windows 只在 **explorer.exe 启动那一刻**把 `HKCU\Environment` 读进环境块，之后所有新进程从 explorer 继承。修复写进去时 explorer 早就在跑了 —— **注册表里的修复从未到达任何进程**，宿主运行时的 `NO_PROXY` 始终只有默认 5 条（`localhost,127.0.0.1,::1,*.local,[::1]`），厂商域名全部走代理。
+
+顺带一提：DevSidecar 自己的 `proxy.excludeIpList`（含 `*.tencent.com` / `*.deepseek.com` / `*.cn`）**只用来拼 Windows 系统代理的排除列表**，对读环境变量的 Node 程序完全无效。
+
+## 改了什么
+
+新增插件包 `@dsh-external/dsh-vendor-bypass`，**profile 级装配**（每次宿主启动自动加载）：
+
+1. 在插件 `apply` 阶段把 26 条厂商 bypass 清单（`copilot.tencent.com`、`www.codebuddy.cn`、`www.workbuddy.ai`、`api.deepseek.com`、`api.moonshot.cn`、`api.kimi.com`、`open.bigmodel.cn`、`api.minimaxi.com` 等）合并进 `NO_PROXY` / `no_proxy`；
+2. 调用**宿主自己的** `@deepseek-ai/dsh-http-proxy` 的 `installProxyFromEnvironment` 重装全局 undici dispatcher —— 必须走宿主那份，才能拿到宿主那份 undici（8.11.2），插件自己 `import('undici')` 改的是另一个实例，对宿主 fetch 无效；
+3. 用宿主 `dsh-launch-environment` 重建环境快照（`installProxyFromEnvironment` 收的是 snapshot 对象，不是普通 env 对象）。
+
+**厂商 API 直连，GitHub / npm / api.openai.com 继续走代理** —— DevSidecar 只为解决 GitHub 网络问题而存在，不该再碰厂商。
+
+因为落在 profile 插件里，所以：**不依赖启动方式、不依赖重启 explorer.exe、不依赖手动改注册表**。
+
+附带一个诊断工具 `tool_vendor_bypass_status`，随时能看当前生效的路由（哪些厂商直连、哪些对照站点还走代理）。
+
+## 怎么验证
+
+```bash
+npm test          # verify 57/57 + verify-integration 全通过
+```
+
+- `npm run verify` —— 清单解析/去重/保留顺序、厂商域名全命中、GitHub/npm/OpenAI **不**命中、子域与兄弟域区分、`*` 全绕过、带端口匹配、环境变量写入与 restore、`applyVendorBypass` 端到端、环境快照契约、宿主模块定位、与 `D:\deepseek\dsh-no-proxy.txt` 一致性；外加两条针对本轮 fiber failed 真因的断言（`export const inject = ['tools']` 存在、`render` 写在 `output` 块内）。
+- `npm run verify:integration` —— 用宿主真实 `dsh-http-proxy` + undici 8.11.2 跑：**修复前**厂商 7/7 走代理（复现 bug），**修复后**厂商 7/7 直连、对照 4/4 仍走代理、全局 dispatcher 已换成策略 Agent、`process.env.NO_PROXY` 已含厂商清单。
+
+运行中的宿主实测（`verify_host_routes` 探针）：
+
+```
+厂商 7/7  proxied=false   ← 直连
+对照 3/3  proxied=true  → http://127.0.0.1:31181   ← GitHub / npm / OpenAI 仍走代理
+```
+
+## 怎么装
+
+放进 profile 的 `package.json` dependencies + `dsh.profile.bundles`，并在 `cordis.patch.yml` 追加：
+
+```yaml
+- id: dsh-vendor-bypass
+  name: "@dsh-external/dsh-vendor-bypass"
+  config: {}
+```
+
+然后重启宿主（或 `dev_reload_package`）。用 `tool_vendor_bypass_status` 复查。
+
+## 修 bug 时踩到的两个宿主契约（已写进回归测试）
+
+- cordis 插件里访问 `ctx.tools` **必须**先 `export const inject = ['tools']`，否则 fiber 直接 FAILED：`Error: cannot get property "tools" without inject`。
+- 宿主的工具定义形状是 `output: { schema, render }` + 顶层 `execute`（`render` 在 `output` **里面**）。放错层级会 FAILED：`TypeError: tool "..." must declare output { schema, render, presentationMeta? }`。
