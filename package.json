@@ -1,13 +1,14 @@
 {
   "name": "@dsh-external/dsh-vendor-bypass",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "让厂商 API 直连、不走 DevSidecar 本地代理：根治 dsh 的 Connection error. 与 workbuddy 502 (http 0)",
   "private": false,
   "type": "module",
   "main": "./lib/index.js",
   "types": "./lib/types/index.d.ts",
   "files": [
-    "lib"
+    "lib",
+    "cordis.patch.yml"
   ],
   "license": "BSD-3-Clause",
   "peerDependencies": {
@@ -36,5 +37,10 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/nevercanner/dsh-vendor-bypass.git"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
   }
 }

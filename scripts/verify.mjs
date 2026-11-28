@@ -444,6 +444,19 @@ check(
   renderIsInsideOutput,
   renderIsInsideOutput ? 'render 位于 output: { ... } 之内' : 'render 不在 output 块内 → 宿主会抛 must declare output',
 )
+section('bundle 装配契约（冷启动会不会被整条跳过）')
+// 冷启动时 profile 装配器读每个 bundle 包自己的 package.json 的 dsh.bundle.patch，
+// 才知道用哪个 patch 文件把它挂进 loader。缺 dsh.bundle 字段的包会被整条跳过：
+//   dsh: skipping profile bundle "@dsh-external/dsh-vendor-bypass":
+//   Error: dsh: profile bundle "..." declares no dsh.bundle in its package.json
+// 于是「profile 里注册了、patch 里也写了，但冷启动根本不加载」。
+const pkg = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8'))
+check('package.json 声明 dsh.bundle.patch', typeof pkg?.dsh?.bundle?.patch === 'string', pkg?.dsh?.bundle?.patch ?? '(缺失)')
+const patchFile = join(dirname(fileURLToPath(import.meta.url)), '..', pkg?.dsh?.bundle?.patch ?? 'cordis.patch.yml')
+check('bundle patch 文件存在', existsSync(patchFile), patchFile)
+const patchText = existsSync(patchFile) ? readFileSync(patchFile, 'utf8') : ''
+check('bundle patch 插入本插件行', patchText.includes('dsh-vendor-bypass') && patchText.includes('@dsh-external/dsh-vendor-bypass'), '')
+check('package.json files 收录 bundle patch 文件', Array.isArray(pkg?.files) && pkg.files.includes('cordis.patch.yml'), JSON.stringify(pkg?.files))
 console.log(`\n${results.length - failed}/${results.length} 通过`)
 if (failed > 0) {
   console.error(`${failed} 项断言失败`)

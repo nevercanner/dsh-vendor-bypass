@@ -1,0 +1,13 @@
+# dsh-vendor-bypass bundle patch
+#
+# 分发入口：插入 dsh-vendor-bypass 插件行。
+#
+# 为什么要这个文件：profile 的 dsh.profile.bundles 只声明"要装哪个包"，
+# 冷启动时装配器还要从每个包自己的 package.json 里读 dsh.bundle.patch，
+# 才知道这个包用哪个 patch 文件把自己挂进 loader。缺 dsh.bundle 字段的包
+# 会被整条跳过（日志：declares no dsh.bundle in its package.json），
+# 于是"注册了但冷启动不加载"。
+- insert:
+    - id: dsh-vendor-bypass
+      name: '@dsh-external/dsh-vendor-bypass'
+      config: {}
