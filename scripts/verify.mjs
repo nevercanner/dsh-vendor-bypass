@@ -420,6 +420,43 @@ section('运行期诊断探针')
   )
 
   check('诊断：fakeRouteFor 可用', fakeRouteFor(new URL('https://api.github.com/')).proxied === true)
+
+  // 回归：诊断结果必须能无损穿过 JSON 序列化。
+  // 宿主（dsh-tools）把工具返回值做一次 JSON round-trip 再比对，键值里出现
+  // `proxy: undefined` 时序列化会丢掉整个键 → 桥报 "value is not lossless JSON"，
+  // 工具调用直接失败（v0.1.3 的真实故障）。这里对每条产出路径都做同一次校验。
+  const lossless = (value) =>
+    JSON.stringify(JSON.parse(JSON.stringify(value))) === JSON.stringify(value)
+  const cases = [
+    ['成功路径', d],
+    ['厂商泄漏', leaked],
+    ['未执行', notApplied],
+    ['只修 env', envOnly],
+    ['对照被绕过', brokenControl],
+  ]
+  for (const [label, value] of cases) {
+    check(`诊断：${label}的输出可无损 JSON 序列化`, lossless(value))
+    check(
+      `诊断：${label}的探针键形状统一`,
+      [...value.vendorProbes, ...value.controlProbes].every((p) => {
+        const keys = Object.keys(p).sort().join(',')
+        return keys === 'bypassed,proxied,url' || keys === 'bypassed,proxied,proxy,url'
+      }),
+    )
+  }
+  check(
+    '诊断：直连探针不带 proxy 键（避免 undefined）',
+    d.vendorProbes.every((p) => p.proxied === false && !('proxy' in p)),
+  )
+  // 有 proxy 键时必须是字符串（不能是 undefined/null，否则又被序列化吃掉）；
+  // 没有该键则不校验取值。`controlProbes` 在无宿主路由函数时全部直连，所以这里
+  // 检查"要么无键、要么字符串"，而不是断言它们一定带 proxy。
+  check(
+    '诊断：proxy 键存在时必为字符串',
+    [...d.vendorProbes, ...d.controlProbes].every(
+      (p) => !('proxy' in p) || typeof p.proxy === 'string',
+    ),
+  )
 }
 
 section('宿主工具形状契约（fiber failed 的两个真因）')
