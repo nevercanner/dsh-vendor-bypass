@@ -1054,7 +1054,11 @@ async function collectDiagnostics(ctx, noProxy, applied, entries, hostProxyFound
     } else {
       proxied = !bypassed;
     }
-    return { url, proxied, bypassed, proxy };
+    // `proxy` 只在有值时挂键：宿主工具结果桥做 JSON round-trip 一致性校验，
+    // undefined 键序列化后会丢失，导致 "not lossless JSON"。
+    const result = { url, proxied, bypassed };
+    if (proxy !== void 0) result.proxy = proxy;
+    return result;
   });
   const vendorProbes = run(VENDOR_PROBES);
   const controlProbes = run(CONTROL_PROBES);

@@ -120,7 +120,13 @@ export async function collectDiagnostics(
         // 没有宿主路由函数时只能按清单推断：命中清单 → 直连。
         proxied = !bypassed
       }
-      return { url, proxied, bypassed, proxy }
+      // 宿主工具结果桥做 JSON round-trip 一致性校验：`proxy` 若设为
+      // undefined，序列化时键会丢失，与带键的对象不相等 → 报
+      // "value is not lossless JSON"。所以 `proxy` 只在有值时才挂上键，
+      // 与 schema（proxy 不在 required 里）一致。
+      const result: ProbeResult = { url, proxied, bypassed }
+      if (proxy !== undefined) result.proxy = proxy
+      return result
     })
 
   const vendorProbes = run(VENDOR_PROBES)
