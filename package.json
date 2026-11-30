@@ -1,6 +1,6 @@
 {
   "name": "@dsh-external/dsh-vendor-bypass",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "让厂商 API 直连、不走 DevSidecar 本地代理：根治 dsh 的 Connection error. 与 workbuddy 502 (http 0)",
   "private": false,
   "type": "module",
