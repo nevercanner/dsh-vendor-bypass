@@ -29,12 +29,22 @@ npm test    # 85/85 通过
 
 ## 怎么装
 
+本包**不发 npm**，安装入口是 GitHub 仓库：
+
 ```bash
-npm i -g @dsh-external/dsh-vendor-bypass@0.1.5
-# 或在 cordis.patch.yml 中保持 "latest"
+git clone https://github.com/nevercanner/dsh-vendor-bypass.git
+cd dsh-vendor-bypass && git checkout v0.1.5
 ```
 
-运行时热更新：
+在本机把插件目录接进 profile（`C:\Users\<user>\.dsh\profiles\desktop\cordis.patch.yml`）：
+
+```yaml
+- id: dsh-vendor-bypass
+  name: "@dsh-external/dsh-vendor-bypass"
+  config: {}
+```
+
+运行时热更新（无需重启宿主）：
 
 ```
 dev_uninject_plugin match=dsh-vendor-bypass
