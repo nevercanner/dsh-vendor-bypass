@@ -20,9 +20,9 @@ type ToolsService = {
     register(def: unknown): () => void;
 };
 /** 诊断用的默认探针集合：厂商域名 + 对照组（应当走代理的站点）。 */
-export declare const VENDOR_PROBES: readonly ['https://copilot.tencent.com/v2/chat/completions', 'https://www.codebuddy.cn/v2/chat/completions', 'https://api.deepseek.com/models', 'https://api.moonshot.cn/v1/chat/completions', 'https://api.kimi.com/v1/chat/completions', 'https://open.bigmodel.cn/api/paas/v4/chat/completions', 'https://www.workbuddy.ai/v2/chat/completions'];
+export declare const VENDOR_PROBES: readonly ["https://copilot.tencent.com/v2/chat/completions", "https://www.codebuddy.cn/v2/chat/completions", "https://api.deepseek.com/models", "https://api.moonshot.cn/v1/chat/completions", "https://api.kimi.com/v1/chat/completions", "https://open.bigmodel.cn/api/paas/v4/chat/completions", "https://www.workbuddy.ai/v2/chat/completions"];
 /** 对照组：这些站点确实需要代理（GitHub 网络问题），必须仍然 proxied=true。 */
-export declare const CONTROL_PROBES: readonly ['https://api.github.com/repos', 'https://registry.npmjs.org/', 'https://api.openai.com/v1/models'];
+export declare const CONTROL_PROBES: readonly ["https://api.github.com/repos", "https://registry.npmjs.org/", "https://api.openai.com/v1/models"];
 export interface ProbeResult {
     url: string;
     proxied: boolean;

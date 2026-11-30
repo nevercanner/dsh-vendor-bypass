@@ -470,6 +470,24 @@ check('peerDependencies 里不再有 schemastery（避免装出半残副本）',
 const srcText = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'index.ts'), 'utf8')
 check('源码确实 import 了 schemastery（证明它不是可选项）', srcText.includes("from '@deepseek-ai/schemastery'"), '')
 check('files 收录 cordis.patch.yml（bundle 装配契约的另一半）', pkgJson?.files?.includes('cordis.patch.yml') === true, JSON.stringify(pkgJson?.files))
+section('自包含 bundle 契约（link: 安装能不能活）')
+// DSH profile 用 `link:` 软链装插件。npm install <本地目录> 建的是软链，
+// ESM 从软链指向的真实路径解析依赖 —— 那个目录没有 node_modules。
+// 所以 schemastery 必须在 main 指向的入口里内联（dist/），否则 import 直接炸。
+const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+const pkgSelf = JSON.parse(readFileSync(join(pkgRoot, 'package.json'), 'utf8'))
+check('main 指向自包含 bundle（dist/index.js）', pkgSelf?.main === './dist/index.js', String(pkgSelf?.main))
+check('files 收录 dist（bundle 必须进包）', pkgSelf?.files?.includes('dist') === true, JSON.stringify(pkgSelf?.files))
+const distPath = join(pkgRoot, 'dist', 'index.js')
+const distExists = existsSync(distPath)
+check('dist/index.js 存在', distExists, distPath)
+if (distExists) {
+  const distSrc = readFileSync(distPath, 'utf8')
+  check('bundle 里没有裸 import schemastery（已内联）', !/from\s+['\"]@deepseek-ai\/schemastery['\"]/.test(distSrc), '')
+  check('bundle 里没有裸 import cordis（peer 由宿主提供，运行时不需要）', !/from\s+['\"]cordis['\"]/.test(distSrc), '')
+  check('bundle 里没有裸 import dsh-tools（peer 由宿主提供）', !/from\s+['\"]@deepseek-ai\/dsh-tools['\"]/.test(distSrc), '')
+  check('bundle 只 import node: 内置模块', !/from\s+['\"](?!node:)[^'\"]+['\"]/.test(distSrc.replace(/from\s+['\"]node:[^'\"]+['\"]/g, '')), '')
+}
 console.log(`\n${results.length - failed}/${results.length} 通过`)
 if (failed > 0) {
   console.error(`${failed} 项断言失败`)

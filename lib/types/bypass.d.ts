@@ -11,7 +11,7 @@
  * 便于在没有宿主的情况下做回归测试。
  */
 /** 一次匹配使用的两个名字：undici 读小写优先，本包两者都写。 */
-export declare const NO_PROXY_NAMES: readonly ['no_proxy', 'NO_PROXY'];
+export declare const NO_PROXY_NAMES: readonly ["no_proxy", "NO_PROXY"];
 /**
  * 默认厂商绕过清单。
  *
