@@ -24,6 +24,7 @@ import {
   currentState,
   mergeBypassList,
   resolveBypassList,
+  hostPathExists,
   resolveHostModulesRoot,
   splitEntries,
   writeBypassEnv as writeBypassEnvLocal,
@@ -251,7 +252,8 @@ section('环境快照契约（installProxyFromEnvironment 收的不是普通对�
 
   // 直接把快照喂给宿主真实的 resolveProxyPolicy 路径 —— 这里用宿主
   // dsh-http-proxy 的 installProxyFromEnvironment 做一次真实的策略解析。
-  const anchor = 'D:/deepseek/resources/app/dsh/node_modules/@deepseek-ai/dsh/package.json'
+  // 宿主是 Electron 打包应用：模块根在 app.asar 归档里。
+  const anchor = 'D:/deepseek/resources/app.asar/dsh/node_modules/@deepseek-ai/dsh/package.json'
   const { loadHostHttpProxy } = await import('../lib/index.js')
   const hostProxy = await loadHostHttpProxy(anchor)
   if (hostProxy === undefined) {
@@ -304,13 +306,24 @@ section('既有清单优先级与额外条目')
 section('宿主模块定位（installAnchor → 宿主模块根）')
 {
   const root = resolveHostModulesRoot(
-    'D:/deepseek/resources/app/dsh/node_modules/@deepseek-ai/dsh/package.json',
+    'D:/deepseek/resources/app.asar/dsh/node_modules/@deepseek-ai/dsh/package.json',
   )
   check(
     'installAnchor 换算出宿主模块根',
-    root === 'D:/deepseek/resources/app/dsh/node_modules' ||
-      root === 'D:\\deepseek\\resources\\app\\dsh\\node_modules',
+    root === 'D:/deepseek/resources/app.asar/dsh/node_modules' ||
+      root === 'D:\\deepseek\\resources\\app.asar\\dsh\\node_modules',
     String(root),
+  )
+  // asar 感知：普通 node 进程看不到 app.asar 内部，但宿主运行时能看到。
+  // hostPathExists 对落在 .asar 归档里的路径应返回 true。
+  check(
+    'hostPathExists 识别 app.asar 归档内的路径（宿主运行时可见）',
+    hostPathExists('D:/deepseek/resources/app.asar/dsh/node_modules'),
+    String(hostPathExists('D:/deepseek/resources/app.asar/dsh/node_modules')),
+  )
+  check(
+    'hostPathExists 对不存在的普通路径返回 false',
+    hostPathExists('D:/deepseek/resources/definitely-not-here/node_modules') === false,
   )
   check('无 installAnchor 时返回 undefined', resolveHostModulesRoot(undefined) === undefined)
   check('空串返回 undefined', resolveHostModulesRoot('') === undefined)

@@ -1,11 +1,55 @@
 /**
- * 集成验证：用宿主真实的 dsh-http-proxy + undici 8.11.2 验证修复前后的路由。
- * 跑法：node scripts/verify-integration.mjs
+ * 集成验证：用宿主真实的 dsh-http-proxy + undici 8.12.4 验证修复前后的路由。
+ *
+ * 跑法：
+ *   node scripts/verify-integration.mjs
+ *
+ * 为什么要自动改用 Electron 跑：
+ *
+ * 宿主是 Electron 打包应用，模块根在 `resources/app.asar/dsh/node_modules`
+ * 这个 **asar 归档**里。普通 node 进程读不了归档内部（fs 只能看到 app.asar
+ * 这一个文件），所以本脚本会**自动用宿主自己的可执行文件重跑一遍**：
+ *
+ *   ELECTRON_RUN_AS_NODE=1 "D:/deepseek/DeepSeek Harness.exe" <本脚本>
+ *
+ * Electron 在 node 模式下仍然挂着 asar 虚拟文件系统，能正确 import 归档里的
+ * ESM —— 这也是插件在宿主里的真实运行条件。
  */
 import { createRequire } from 'node:module'
-import { pathToFileURL } from 'node:url'
+import { pathToFileURL, fileURLToPath } from 'node:url'
+import { existsSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { dirname, join } from 'node:path'
 
-const HOST_ROOT = 'D:/deepseek/resources/app/dsh/node_modules'
+const HOST_APP = 'D:/deepseek/DeepSeek Harness.exe'
+const HOST_ROOT_CANDIDATES = [
+  'D:/deepseek/resources/app.asar/dsh/node_modules',
+  'D:/deepseek/resources/app/dsh/node_modules',
+]
+// 判定模块根是否存在：asar 内部在**普通 node** 里看不到，只能看归档文件本身。
+const hostRootUsable = (root) => {
+  if (existsSync(join(root, '@deepseek-ai', 'dsh-http-proxy', 'lib', 'index.js'))) return true
+  const asarAt = root.indexOf('.asar')
+  if (asarAt === -1) return false
+  return existsSync(root.slice(0, asarAt + '.asar'.length))
+}
+const HOST_ROOT = HOST_ROOT_CANDIDATES.find(hostRootUsable)
+if (HOST_ROOT === undefined) {
+  console.log('SKIP  找不到宿主 dsh-http-proxy，跳过集成验证')
+  process.exit(0)
+}
+
+// 普通 node 进程读不到 asar 内部 → 用宿主可执行文件（node 模式）重跑。
+const isElectron = Boolean(process.versions.electron)
+if (!isElectron && existsSync(HOST_APP)) {
+  const self = fileURLToPath(import.meta.url)
+  const result = spawnSync(HOST_APP, [self], {
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+    stdio: 'inherit',
+  })
+  process.exit(result.status ?? 1)
+}
+
 const req = createRequire(`${HOST_ROOT}/@deepseek-ai/dsh-http-proxy/lib/index.js`)
 
 const load = async (specifier) =>

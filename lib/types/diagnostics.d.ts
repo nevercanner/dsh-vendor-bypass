@@ -14,7 +14,7 @@
  * 本地代理。传参必须是 **URL 对象**（内部读 `url.protocol`），传字符串会
  * 永远返回 proxied:false —— 这正是当初集成测试误判的原因。
  */
-import type { Context } from '@deepseek-ai/cordis';
+import type { PluginContext } from './ctx-types.js';
 /** `ctx.tools` 的最小形状。 */
 type ToolsService = {
     register(def: unknown): () => void;
@@ -45,12 +45,13 @@ export interface VendorBypassDiagnostics {
  *
  * @param routeFor - 宿主的 `proxyRouteFor`；缺失时退化为本地清单判定。
  * @param noProxy - 当前进程生效的 NO_PROXY 清单。
+ * @param urls - 要探测的 URL 列表，默认厂商探针集。
  * @returns 探针结果。
  */
 export declare function probeRoutes(routeFor: ((url: URL) => {
     proxied: boolean;
     proxy?: string;
-}) | undefined, noProxy: string): ProbeResult[];
+}) | undefined, noProxy: string, urls?: readonly string[]): ProbeResult[];
 /**
  * 采集运行期诊断信息。
  *
@@ -61,14 +62,14 @@ export declare function probeRoutes(routeFor: ((url: URL) => {
  * @param hostProxyFound - 是否定位到宿主 dsh-http-proxy。
  * @returns 诊断结果。
  */
-export declare function collectDiagnostics(ctx: Context, noProxy: string, applied: boolean, entries: number, hostProxyFound: boolean): Promise<VendorBypassDiagnostics>;
+export declare function collectDiagnostics(ctx: PluginContext, noProxy: string, applied: boolean, entries: number, hostProxyFound: boolean): Promise<VendorBypassDiagnostics>;
 /**
  * 注册诊断工具。
  *
  * @param ctx - 插件上下文。
  * @param getState - 取当前状态（清单 / 已应用 / 条目数 / 是否找到宿主模块）。
  */
-export declare function registerDiagnostics(ctx: Context & {
+export declare function registerDiagnostics(ctx: PluginContext & {
     tools: ToolsService;
 }, getState: () => {
     applied: boolean;

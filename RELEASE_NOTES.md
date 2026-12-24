@@ -14,7 +14,7 @@ DevSidecar 本地代理（`HTTP_PROXY=http://127.0.0.1:31181`）把**所有**厂
 新增插件包 `@dsh-external/dsh-vendor-bypass`，**profile 级装配**（每次宿主启动自动加载）：
 
 1. 在插件 `apply` 阶段把 26 条厂商 bypass 清单（`copilot.tencent.com`、`www.codebuddy.cn`、`www.workbuddy.ai`、`api.deepseek.com`、`api.moonshot.cn`、`api.kimi.com`、`open.bigmodel.cn`、`api.minimaxi.com` 等）合并进 `NO_PROXY` / `no_proxy`；
-2. 调用**宿主自己的** `@deepseek-ai/dsh-http-proxy` 的 `installProxyFromEnvironment` 重装全局 undici dispatcher —— 必须走宿主那份，才能拿到宿主那份 undici（8.11.2），插件自己 `import('undici')` 改的是另一个实例，对宿主 fetch 无效；
+2. 调用**宿主自己的** `@deepseek-ai/dsh-http-proxy` 的 `installProxyFromEnvironment` 重装全局 undici dispatcher —— 必须走宿主那份，才能拿到宿主那份 undici（8.12.4），插件自己 `import('undici')` 改的是另一个实例，对宿主 fetch 无效；
 3. 用宿主 `dsh-launch-environment` 重建环境快照（`installProxyFromEnvironment` 收的是 snapshot 对象，不是普通 env 对象）。
 
 **厂商 API 直连，GitHub / npm / api.openai.com 继续走代理** —— DevSidecar 只为解决 GitHub 网络问题而存在，不该再碰厂商。
@@ -30,7 +30,7 @@ npm test          # verify 57/57 + verify-integration 全通过
 ```
 
 - `npm run verify` —— 清单解析/去重/保留顺序、厂商域名全命中、GitHub/npm/OpenAI **不**命中、子域与兄弟域区分、`*` 全绕过、带端口匹配、环境变量写入与 restore、`applyVendorBypass` 端到端、环境快照契约、宿主模块定位、与 `D:\deepseek\dsh-no-proxy.txt` 一致性；外加两条针对本轮 fiber failed 真因的断言（`export const inject = ['tools']` 存在、`render` 写在 `output` 块内）。
-- `npm run verify:integration` —— 用宿主真实 `dsh-http-proxy` + undici 8.11.2 跑：**修复前**厂商 7/7 走代理（复现 bug），**修复后**厂商 7/7 直连、对照 4/4 仍走代理、全局 dispatcher 已换成策略 Agent、`process.env.NO_PROXY` 已含厂商清单。
+- `npm run verify:integration` —— 用宿主真实 `dsh-http-proxy` + undici 8.12.4 跑：**修复前**厂商 7/7 走代理（复现 bug），**修复后**厂商 7/7 直连、对照 4/4 仍走代理、全局 dispatcher 已换成策略 Agent、`process.env.NO_PROXY` 已含厂商清单。
 
 运行中的宿主实测（`verify_host_routes` 探针）：
 
@@ -64,6 +64,27 @@ tar xzf dsh-vendor-bypass-*.tar.gz
 ```
 
 然后重启宿主（或 `dev_reload_package`）。用 `tool_vendor_bypass_status` 复查。
+
+## v0.1.6：宿主模块在 app.asar 里（0.1.5 的路径全是旧的）
+
+v0.1.5 的宿主模块定位用的是 `D:/deepseek/resources/app/dsh/node_modules`。**这条路径从来不存在**：宿主是 Electron 打包应用，运行时模块根在
+
+```
+D:/deepseek/resources/app.asar/dsh/node_modules
+```
+
+`app.asar` 是一个**归档文件**，不是目录。普通 node 进程的 `fs` 只能看到这一个文件，看不到归档内部；Electron 运行时则把 asar 挂成虚拟目录树，能直接穿透。
+
+所以 v0.1.5 的行为是：宿主模块定位**永远失败** → `loadHostHttpProxy()` 返回 undefined → 插件退化成"只修环境变量"，宿主 fetch 的 dispatcher 从没被换过。
+
+v0.1.6 的改法：
+
+1. 新增 `hostPathExists()`：路径落在某个 `.asar` 归档里时，**归档文件本身存在**就判定该路径在宿主运行时可见。
+2. 宿主模块根候选表 `HOST_MODULES_CANDIDATES` 优先 `resources/app.asar/dsh/node_modules`，再退回未打包布局。
+3. `import()` 改用 `pathToFileURL(resolved).href`（双斜杠 `file://D:/...` 在 Electron 下是主机名为空的怪 URL，三斜杠才标准）。
+4. 集成验证脚本改成**用宿主自己的可执行文件在 node 模式下重跑自己**（`ELECTRON_RUN_AS_NODE=1 "DeepSeek Harness.exe"`），这样才拿得到归档里真实的 `dsh-http-proxy` 与 undici。
+
+验证结果：修复前 7/7 厂商域名被代理（复现本机 bug）→ 修复后 0/7 被代理，GitHub / npm / api.openai.com 仍 4/4 走代理，全局 dispatcher 确认为 `Agent`。
 
 ## 修 bug 时踩到的两个宿主契约（已写进回归测试）
 

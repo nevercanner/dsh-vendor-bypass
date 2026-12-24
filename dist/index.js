@@ -1,4 +1,4 @@
-// node_modules/@deepseek-ai/cosmokit/lib/index.js
+// C:/Users/HUAWEI/.dsh/profiles/desktop/node_modules/@deepseek-ai/cosmokit/lib/index.js
 function isNullable(value) {
   return value === null || value === void 0;
 }
@@ -223,7 +223,7 @@ var Time;
   Time2.template = template;
 })(Time || (Time = {}));
 
-// node_modules/@deepseek-ai/schemastery/lib/index.mjs
+// C:/Users/HUAWEI/.dsh/profiles/desktop/node_modules/@deepseek-ai/schemastery/lib/index.mjs
 var kSchema = /* @__PURE__ */ Symbol.for("schemastery");
 var kValidationError = /* @__PURE__ */ Symbol.for("ValidationError");
 globalThis.__schemastery_index__ ??= 0;
@@ -964,12 +964,28 @@ function writeBypassEnv(env, list) {
 import { createRequire } from "node:module";
 import { dirname, join, resolve as resolve2 } from "node:path";
 import { existsSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+function hostPathExists(p) {
+  if (existsSync(p)) return true;
+  let current = resolve2(p);
+  for (; ; ) {
+    const parent = dirname(current);
+    if (parent === current) return false;
+    if (parent.endsWith(".asar")) return existsSync(parent);
+    current = parent;
+  }
+}
+var HOST_MODULES_CANDIDATES = [
+  join("resources", "app.asar", "dsh", "node_modules"),
+  join("resources", "app", "dsh", "node_modules"),
+  join("resources", "app", "node_modules")
+];
 function resolveHostModulesRoot(installAnchor) {
   if (installAnchor === void 0 || installAnchor === "") return void 0;
   let dir = resolve2(dirname(installAnchor));
   for (let i = 0; i < 3; i += 1) dir = dirname(dir);
   const candidate = join(dir, "node_modules");
-  return existsSync(candidate) ? candidate : void 0;
+  return hostPathExists(candidate) ? candidate : void 0;
 }
 function locateHostModulesRoot(installAnchor) {
   const fromAnchor = resolveHostModulesRoot(installAnchor);
@@ -979,21 +995,19 @@ function locateHostModulesRoot(installAnchor) {
     if (root !== void 0) return root;
   }
   const execDir = dirname(process.execPath);
-  for (const relative of [
-    join("resources", "app", "dsh"),
-    join("resources", "app"),
-    "app"
-  ]) {
-    const candidate = join(execDir, relative, "node_modules");
-    if (existsSync(candidate)) return candidate;
+  for (const relative of HOST_MODULES_CANDIDATES) {
+    const candidate = join(execDir, relative);
+    if (hostPathExists(candidate)) return candidate;
   }
+  const devCandidate = join(execDir, "app", "node_modules");
+  if (hostPathExists(devCandidate)) return devCandidate;
   return void 0;
 }
 function hostRequire(installAnchor) {
   const root = locateHostModulesRoot(installAnchor);
   if (root === void 0) return void 0;
   const anchor = join(root, "@deepseek-ai", "dsh", "lib", "bin.js");
-  const base = existsSync(anchor) ? anchor : join(root, "noop.js");
+  const base = hostPathExists(anchor) ? anchor : join(root, "noop.js");
   return createRequire(base);
 }
 async function loadHostHttpProxy(installAnchor) {
@@ -1001,7 +1015,7 @@ async function loadHostHttpProxy(installAnchor) {
   if (require2 === void 0) return void 0;
   try {
     const resolved = require2.resolve("@deepseek-ai/dsh-http-proxy");
-    const module = await import(`file://${resolved.replace(/\\/g, "/")}`);
+    const module = await import(pathToFileURL(resolved).href);
     const install = module.installProxyFromEnvironment;
     if (typeof install !== "function") return void 0;
     return { installProxyFromEnvironment: install };
@@ -1014,7 +1028,7 @@ async function loadHostLaunchEnvironment(installAnchor) {
   if (require2 === void 0) return void 0;
   try {
     const resolved = require2.resolve("@deepseek-ai/dsh-launch-environment");
-    const module = await import(`file://${resolved.replace(/\\/g, "/")}`);
+    const module = await import(pathToFileURL(resolved).href);
     const create = module.createLaunchEnvironmentSnapshot;
     if (typeof create !== "function") return void 0;
     return { createLaunchEnvironmentSnapshot: create };
@@ -1038,11 +1052,8 @@ var CONTROL_PROBES = [
   "https://registry.npmjs.org/",
   "https://api.openai.com/v1/models"
 ];
-async function collectDiagnostics(ctx, noProxy, applied, entries, hostProxyFound) {
-  const profileContext = ctx.get("profileContext");
-  const hostProxy = await loadHostHttpProxy(profileContext?.installAnchor);
-  const routeFor = hostProxy?.proxyRouteFor;
-  const run = (urls) => urls.map((url) => {
+function probeRoutes(routeFor, noProxy, urls = [...VENDOR_PROBES]) {
+  return urls.map((url) => {
     const parsed = new URL(url);
     const bypassed = bypassesProxy(noProxy, parsed);
     let proxied;
@@ -1054,14 +1065,17 @@ async function collectDiagnostics(ctx, noProxy, applied, entries, hostProxyFound
     } else {
       proxied = !bypassed;
     }
-    // `proxy` 只在有值时挂键：宿主工具结果桥做 JSON round-trip 一致性校验，
-    // undefined 键序列化后会丢失，导致 "not lossless JSON"。
     const result = { url, proxied, bypassed };
     if (proxy !== void 0) result.proxy = proxy;
     return result;
   });
-  const vendorProbes = run(VENDOR_PROBES);
-  const controlProbes = run(CONTROL_PROBES);
+}
+async function collectDiagnostics(ctx, noProxy, applied, entries, hostProxyFound) {
+  const profileContext = ctx.get("profileContext");
+  const hostProxy = await loadHostHttpProxy(profileContext?.installAnchor);
+  const routeFor = hostProxy?.proxyRouteFor;
+  const vendorProbes = probeRoutes(routeFor, noProxy, VENDOR_PROBES);
+  const controlProbes = probeRoutes(routeFor, noProxy, CONTROL_PROBES);
   const vendorLeaking = vendorProbes.filter((p) => p.proxied);
   const controlBroken = controlProbes.filter((p) => !p.proxied);
   let note;
@@ -1259,10 +1273,7 @@ var apply = async (ctx, config) => {
     ctx.logger.info("[dsh-vendor-bypass] \u5DF2\u7981\u7528\uFF0C\u4E0D\u505A\u4EFB\u4F55\u6539\u52A8");
     return;
   }
-  registerDiagnostics(
-    ctx,
-    () => currentState()
-  );
+  registerDiagnostics(ctx, () => currentState());
   const profileContext = ctx.get("profileContext");
   const installAnchor = profileContext?.installAnchor;
   const [hostProxy, hostLaunchEnv] = await Promise.all([
@@ -1290,11 +1301,13 @@ var apply = async (ctx, config) => {
 export {
   Config,
   DEFAULT_VENDOR_BYPASS,
+  HOST_MODULES_CANDIDATES,
   apply,
   applyVendorBypass,
   buildSnapshot,
   bypassesProxy,
   currentState,
+  hostPathExists,
   hostRequire,
   inject,
   loadHostHttpProxy,

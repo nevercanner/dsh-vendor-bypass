@@ -36,7 +36,7 @@
  * 这正是"运行中 NO_PROXY 变成默认 5 条"的元凶。所以必须先修 env 再重装
  * dispatcher；重装之后 env 会被写成合并后的清单，正是我们要的。
  */
-import type { Context } from '@deepseek-ai/cordis';
+import type { PluginContext } from './ctx-types.js';
 import z from '@deepseek-ai/schemastery';
 import { DEFAULT_VENDOR_BYPASS, bypassesProxy, mergeBypassList, splitEntries, writeBypassEnv } from './bypass.js';
 import { type LaunchEnvironmentSnapshot } from './host.js';
@@ -140,6 +140,11 @@ export declare function currentState(): VendorBypassState;
  * @returns 补齐默认值后的配置。
  */
 export declare function normalizeConfig(config?: Partial<Config>): Config;
-export declare const apply: (ctx: Context, config?: Partial<Config>) => Promise<void>;
+export declare const apply: (ctx: PluginContext & {
+    tools: {
+        register(def: unknown): () => void;
+    };
+}, config?: Partial<Config>) => Promise<void>;
+export type { PluginContext, ProfileContext, PluginLogger, PluginToolsService } from './ctx-types.js';
 export { DEFAULT_VENDOR_BYPASS, bypassesProxy, mergeBypassList, splitEntries, writeBypassEnv, };
-export { hostRequire, loadHostHttpProxy, loadHostLaunchEnvironment, locateHostModulesRoot, resolveHostModulesRoot, } from './host.js';
+export { HOST_MODULES_CANDIDATES, hostPathExists, hostRequire, loadHostHttpProxy, loadHostLaunchEnvironment, locateHostModulesRoot, resolveHostModulesRoot, } from './host.js';

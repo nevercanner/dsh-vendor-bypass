@@ -36,7 +36,7 @@
  * 这正是"运行中 NO_PROXY 变成默认 5 条"的元凶。所以必须先修 env 再重装
  * dispatcher；重装之后 env 会被写成合并后的清单，正是我们要的。
  */
-import type { Context } from '@deepseek-ai/cordis'
+import type { PluginContext, ProfileContext } from './ctx-types.js'
 import z from '@deepseek-ai/schemastery'
 import {
   DEFAULT_VENDOR_BYPASS,
@@ -240,18 +240,19 @@ export function normalizeConfig(config?: Partial<Config>): Config {
   return { enabled, extraBypass, vendorBypass, listFile } as Config
 }
 
-export const apply = async (ctx: Context, config?: Partial<Config>) => {
+export const apply = async (
+  ctx: PluginContext & { tools: { register(def: unknown): () => void } },
+  config?: Partial<Config>,
+) => {
   const resolved = normalizeConfig(config)
   if (!resolved.enabled) {
     ctx.logger.info('[dsh-vendor-bypass] 已禁用，不做任何改动')
     return
   }
 
-  registerDiagnostics(ctx as Context & { tools: { register(def: unknown): () => void } }, () =>
-    currentState(),
-  )
+  registerDiagnostics(ctx, () => currentState())
 
-  const profileContext = ctx.get('profileContext') as { installAnchor?: string } | undefined
+  const profileContext = ctx.get('profileContext') as ProfileContext | undefined
   const installAnchor = profileContext?.installAnchor
   const [hostProxy, hostLaunchEnv] = await Promise.all([
     loadHostHttpProxy(installAnchor),
@@ -281,6 +282,7 @@ export const apply = async (ctx: Context, config?: Partial<Config>) => {
   )
 }
 
+export type { PluginContext, ProfileContext, PluginLogger, PluginToolsService } from './ctx-types.js'
 export {
   DEFAULT_VENDOR_BYPASS,
   bypassesProxy,
@@ -289,6 +291,8 @@ export {
   writeBypassEnv,
 }
 export {
+  HOST_MODULES_CANDIDATES,
+  hostPathExists,
   hostRequire,
   loadHostHttpProxy,
   loadHostLaunchEnvironment,

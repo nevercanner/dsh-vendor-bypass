@@ -14,14 +14,14 @@
  * 本地代理。传参必须是 **URL 对象**（内部读 `url.protocol`），传字符串会
  * 永远返回 proxied:false —— 这正是当初集成测试误判的原因。
  */
-import type { Context } from '@deepseek-ai/cordis'
+import type { PluginContext, ProfileContext } from './ctx-types.js'
 import { bypassesProxy } from './bypass.js'
 import { loadHostHttpProxy, type HostHttpProxy } from './host.js'
 
 /** 工具执行上下文（只用到 agent id，这里保持最小依赖）。 */
 type ToolExec = {
   name: string
-  agent?: { id: string; ctx: Context }
+  agent?: { id: string; ctx: PluginContext }
 }
 
 /** `ctx.tools` 的最小形状。 */
@@ -76,13 +76,35 @@ export interface VendorBypassDiagnostics {
  *
  * @param routeFor - 宿主的 `proxyRouteFor`；缺失时退化为本地清单判定。
  * @param noProxy - 当前进程生效的 NO_PROXY 清单。
+ * @param urls - 要探测的 URL 列表，默认厂商探针集。
  * @returns 探针结果。
  */
 export function probeRoutes(
   routeFor: ((url: URL) => { proxied: boolean; proxy?: string }) | undefined,
   noProxy: string,
+  urls: readonly string[] = [...VENDOR_PROBES],
 ): ProbeResult[] {
-  return []
+  return urls.map((url) => {
+    const parsed = new URL(url)
+    const bypassed = bypassesProxy(noProxy, parsed)
+    let proxied: boolean
+    let proxy: string | undefined
+    if (routeFor !== undefined) {
+      const route = routeFor(parsed)
+      proxied = route.proxied
+      proxy = route.proxy
+    } else {
+      // 没有宿主路由函数时只能按清单推断：命中清单 → 直连。
+      proxied = !bypassed
+    }
+    // 宿主工具结果桥做 JSON round-trip 一致性校验：`proxy` 若设为
+    // undefined，序列化时键会丢失，与带键的对象不相等 → 报
+    // "value is not lossless JSON"。所以 `proxy` 只在有值时才挂上键，
+    // 与 schema（proxy 不在 required 里）一致。
+    const result: ProbeResult = { url, proxied, bypassed }
+    if (proxy !== undefined) result.proxy = proxy
+    return result
+  })
 }
 
 /**
@@ -96,41 +118,18 @@ export function probeRoutes(
  * @returns 诊断结果。
  */
 export async function collectDiagnostics(
-  ctx: Context,
+  ctx: PluginContext,
   noProxy: string,
   applied: boolean,
   entries: number,
   hostProxyFound: boolean,
 ): Promise<VendorBypassDiagnostics> {
-  const profileContext = ctx.get('profileContext') as { installAnchor?: string } | undefined
+  const profileContext = ctx.get('profileContext') as ProfileContext | undefined
   const hostProxy = await loadHostHttpProxy(profileContext?.installAnchor)
   const routeFor = (hostProxy as HostRouteProbe | undefined)?.proxyRouteFor
 
-  const run = (urls: readonly string[]): ProbeResult[] =>
-    urls.map((url) => {
-      const parsed = new URL(url)
-      const bypassed = bypassesProxy(noProxy, parsed)
-      let proxied: boolean
-      let proxy: string | undefined
-      if (routeFor !== undefined) {
-        const route = routeFor(parsed)
-        proxied = route.proxied
-        proxy = route.proxy
-      } else {
-        // 没有宿主路由函数时只能按清单推断：命中清单 → 直连。
-        proxied = !bypassed
-      }
-      // 宿主工具结果桥做 JSON round-trip 一致性校验：`proxy` 若设为
-      // undefined，序列化时键会丢失，与带键的对象不相等 → 报
-      // "value is not lossless JSON"。所以 `proxy` 只在有值时才挂上键，
-      // 与 schema（proxy 不在 required 里）一致。
-      const result: ProbeResult = { url, proxied, bypassed }
-      if (proxy !== undefined) result.proxy = proxy
-      return result
-    })
-
-  const vendorProbes = run(VENDOR_PROBES)
-  const controlProbes = run(CONTROL_PROBES)
+  const vendorProbes = probeRoutes(routeFor, noProxy, VENDOR_PROBES)
+  const controlProbes = probeRoutes(routeFor, noProxy, CONTROL_PROBES)
   const vendorLeaking = vendorProbes.filter((p) => p.proxied)
   const controlBroken = controlProbes.filter((p) => !p.proxied)
 
@@ -164,7 +163,7 @@ export async function collectDiagnostics(
  * @param getState - 取当前状态（清单 / 已应用 / 条目数 / 是否找到宿主模块）。
  */
 export function registerDiagnostics(
-  ctx: Context & { tools: ToolsService },
+  ctx: PluginContext & { tools: ToolsService },
   getState: () => {
     applied: boolean
     list: string
