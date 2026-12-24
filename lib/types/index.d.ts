@@ -147,4 +147,4 @@ export declare const apply: (ctx: PluginContext & {
 }, config?: Partial<Config>) => Promise<void>;
 export type { PluginContext, ProfileContext, PluginLogger, PluginToolsService } from './ctx-types.js';
 export { DEFAULT_VENDOR_BYPASS, bypassesProxy, mergeBypassList, splitEntries, writeBypassEnv, };
-export { HOST_MODULES_CANDIDATES, hostPathExists, hostRequire, loadHostHttpProxy, loadHostLaunchEnvironment, locateHostModulesRoot, resolveHostModulesRoot, } from './host.js';
+export { HOST_MODULES_CANDIDATES, hostPathExists, hostRequire, loadHostHttpProxy, loadHostLaunchEnvironment, locateHostModulesRoot, modulesRootFromPath, resolveHostModulesRoot, } from './host.js';

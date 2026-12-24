@@ -90,3 +90,11 @@ v0.1.6 的改法：
 
 - cordis 插件里访问 `ctx.tools` **必须**先 `export const inject = ['tools']`，否则 fiber 直接 FAILED：`Error: cannot get property "tools" without inject`。
 - 宿主的工具定义形状是 `output: { schema, render }` + 顶层 `execute`（`render` 在 `output` **里面**）。放错层级会 FAILED：`TypeError: tool "..." must declare output { schema, render, presentationMeta? }`。
+
+## v0.1.7：兜底定位分支（argv 兜底）修好
+
+v0.1.6 只修了 `installAnchor` 这一条路径；`locateHostModulesRoot()` 的 argv 兜底仍把 `process.argv` 里的每项当 installAnchor 形状，用「`dirname` 往上固定三层再拼 `node_modules`」换算 —— 对 `argv[1]`（`.../node_modules/@deepseek-ai/dsh-desktop-host/lib/index.js`）会拼出 `node_modules/node_modules`（不存在），对 profile 目录 `C:\Users\<user>\.dsh\profiles\desktop` 会拼出 `C:\Users\<user>\node_modules`（真实存在但完全无关）。
+
+v0.1.7 的改法：新增 `modulesRootFromPath(p)` —— 按路径里**最后一个** `node_modules` 段认出模块根，没有该段就返回 `undefined`；`resolveHostModulesRoot()` 与 argv 兜底都改用它，并保留 `hostPathExists` 校验。installAnchor 与 argv[1] 两种形状现在收敛到同一个模块根，profile 路径不再产生假命中。
+
+验证：`npm test` → verify 88/88 通过；集成验证（宿主真实 asar 模块）修复前 7/7 厂商域名被代理，修复后 0/7，GitHub/npm/api.openai.com 仍 4/4 走代理，全局 dispatcher 确认为 Agent。

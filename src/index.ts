@@ -297,5 +297,6 @@ export {
   loadHostHttpProxy,
   loadHostLaunchEnvironment,
   locateHostModulesRoot,
+  modulesRootFromPath,
   resolveHostModulesRoot,
 } from './host.js'

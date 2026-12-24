@@ -25,6 +25,7 @@ import {
   mergeBypassList,
   resolveBypassList,
   hostPathExists,
+  modulesRootFromPath,
   resolveHostModulesRoot,
   splitEntries,
   writeBypassEnv as writeBypassEnvLocal,
@@ -327,6 +328,34 @@ section('宿主模块定位（installAnchor → 宿主模块根）')
   )
   check('无 installAnchor 时返回 undefined', resolveHostModulesRoot(undefined) === undefined)
   check('空串返回 undefined', resolveHostModulesRoot('') === undefined)
+
+  // 兜底定位：argv 里的路径形状不固定，不能用「固定往上三层」。
+  const HOST_ROOT = join('D:', 'deepseek', 'resources', 'app.asar', 'dsh', 'node_modules')
+  check(
+    '宿主 argv[1]（dsh-desktop-host/lib/index.js）认得出正确的模块根',
+    modulesRootFromPath(
+      join(HOST_ROOT, '@deepseek-ai', 'dsh-desktop-host', 'lib', 'index.js'),
+    ) === HOST_ROOT,
+    String(modulesRootFromPath(
+      join(HOST_ROOT, '@deepseek-ai', 'dsh-desktop-host', 'lib', 'index.js'),
+    )),
+  )
+  check(
+    'profile 目录（无 node_modules 段）认不出模块根',
+    modulesRootFromPath(join('C:', 'Users', 'HUAWEI', '.dsh', 'profiles', 'desktop')) === undefined,
+    String(modulesRootFromPath(join('C:', 'Users', 'HUAWEI', '.dsh', 'profiles', 'desktop'))),
+  )
+  check(
+    'installAnchor 与 argv[1] 认出同一个模块根',
+    modulesRootFromPath(
+      join(HOST_ROOT, '@deepseek-ai', 'dsh', 'package.json'),
+    ) === HOST_ROOT,
+  )
+  check(
+    '旧算法会把 argv[1] 认成多一层 node_modules（回归对照）',
+    join(dirname(join(HOST_ROOT, '@deepseek-ai', 'dsh-desktop-host', 'lib', 'index.js')), '../../../node_modules')
+      !== HOST_ROOT,
+  )
 }
 
 section('与本机事实来源一致性')

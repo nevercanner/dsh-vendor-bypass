@@ -962,7 +962,7 @@ function writeBypassEnv(env, list) {
 
 // src/host.ts
 import { createRequire } from "node:module";
-import { dirname, join, resolve as resolve2 } from "node:path";
+import { dirname, join, resolve as resolve2, sep } from "node:path";
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 function hostPathExists(p) {
@@ -980,19 +980,29 @@ var HOST_MODULES_CANDIDATES = [
   join("resources", "app", "dsh", "node_modules"),
   join("resources", "app", "node_modules")
 ];
+function modulesRootFromPath(p) {
+  const normalized = resolve2(p);
+  const segments = normalized.split(/[\\/]/);
+  for (let i = segments.length - 1; i >= 0; i -= 1) {
+    if (segments[i]?.toLowerCase() === "node_modules") {
+      return segments.slice(0, i + 1).join(sep);
+    }
+  }
+  return void 0;
+}
 function resolveHostModulesRoot(installAnchor) {
   if (installAnchor === void 0 || installAnchor === "") return void 0;
-  let dir = resolve2(dirname(installAnchor));
-  for (let i = 0; i < 3; i += 1) dir = dirname(dir);
-  const candidate = join(dir, "node_modules");
+  const candidate = modulesRootFromPath(installAnchor);
+  if (candidate === void 0) return void 0;
   return hostPathExists(candidate) ? candidate : void 0;
 }
 function locateHostModulesRoot(installAnchor) {
   const fromAnchor = resolveHostModulesRoot(installAnchor);
   if (fromAnchor !== void 0) return fromAnchor;
   for (const arg of process.argv) {
-    const root = resolveHostModulesRoot(arg);
-    if (root !== void 0) return root;
+    const candidate = modulesRootFromPath(arg);
+    if (candidate === void 0) continue;
+    if (hostPathExists(candidate)) return candidate;
   }
   const execDir = dirname(process.execPath);
   for (const relative of HOST_MODULES_CANDIDATES) {
@@ -1314,6 +1324,7 @@ export {
   loadHostLaunchEnvironment,
   locateHostModulesRoot,
   mergeBypassList,
+  modulesRootFromPath,
   name,
   normalizeConfig,
   resolveBypassList,

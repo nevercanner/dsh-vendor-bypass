@@ -53,11 +53,32 @@ export declare function hostPathExists(p: string): boolean;
  */
 export declare const HOST_MODULES_CANDIDATES: readonly string[];
 /**
+ * 从一条路径里认出「宿主模块根」。
+ *
+ * 认法：路径里**最后一个** `node_modules` 目录就是模块根本身。
+ * 宿主的两条真实路径都符合：
+ *
+ * - installAnchor：`<runtimeDir>/node_modules/@deepseek-ai/dsh/package.json`
+ * - 宿主进程 argv[1]：`<runtimeDir>/node_modules/@deepseek-ai/dsh-desktop-host/lib/index.js`
+ *
+ * 为什么要按「最后一个 node_modules 段」认，而不是「固定往上三层」：
+ * 固定三层对 installAnchor 成立，对 argv 里的**任意**路径就不成立 ——
+ * 例如 argv[1] 是 `.../node_modules/@deepseek-ai/dsh-desktop-host/lib/index.js`，
+ * 往上三层正好停在 `node_modules`，再拼一个 `node_modules` 就得到
+ * `.../node_modules/node_modules`（不存在）；对 profile 目录
+ * `C:/Users/<user>/.dsh/profiles/desktop` 则会得到 `C:/Users/<user>/node_modules`
+ * —— **一个真实存在但完全无关的目录**，一旦命中就会把宿主模块定位到错误的地方。
+ *
+ * @param p - 任意路径。
+ * @returns 认出的模块根；路径里没有 node_modules 段时返回 undefined。
+ */
+export declare function modulesRootFromPath(p: string): string | undefined;
+/**
  * 从宿主 installAnchor 换算出宿主的模块根。
  *
  * installAnchor 的形状是
  * `<runtimeDir>/node_modules/@deepseek-ai/dsh/package.json`，
- * 所以往上三层就是 runtimeDir。
+ * 其中 `node_modules` 段即宿主模块根。
  *
  * @param installAnchor - `ctx.get('profileContext').installAnchor`。
  * @returns 宿主模块根（`.../node_modules`），换算不出来时返回 undefined。
