@@ -98,3 +98,15 @@ v0.1.6 只修了 `installAnchor` 这一条路径；`locateHostModulesRoot()` 的
 v0.1.7 的改法：新增 `modulesRootFromPath(p)` —— 按路径里**最后一个** `node_modules` 段认出模块根，没有该段就返回 `undefined`；`resolveHostModulesRoot()` 与 argv 兜底都改用它，并保留 `hostPathExists` 校验。installAnchor 与 argv[1] 两种形状现在收敛到同一个模块根，profile 路径不再产生假命中。
 
 验证：`npm test` → verify 88/88 通过；集成验证（宿主真实 asar 模块）修复前 7/7 厂商域名被代理，修复后 0/7，GitHub/npm/api.openai.com 仍 4/4 走代理，全局 dispatcher 确认为 Agent。
+
+## v0.1.8：新增「不写注册表」回归测试
+
+v0.1.5 之前的实现曾把厂商绕过清单写进 `HKCU\Environment\NO_PROXY`，而那份修复从未到达任何进程（Windows 只在 explorer 启动时读一次注册表）。现行实现（v0.1.6/v0.1.7）改为在宿主进程内直接注入 `process.env.NO_PROXY` + 重装 undici dispatcher，但此前没有测试钉住「不写注册表」这个承诺 —— 一旦有人把清单写回注册表，现有测试全绿都不会报警。
+
+v0.1.8 新增 `scripts/verify-no-registry.mjs` 三层回归：
+
+1. **静态层**：词法级剥离注释（保留字符串字面量）后扫描 `src/`、`lib/`、`dist/index.js`，禁止出现 `reg.exe` / `setx` / `HKEY_*` / `HKCU` / `HKLM` / `child_process` 等注册表写入形态；注释里提到这些词允许（病灶说明需要），字符串里的必须拦住。
+2. **行为层**：子进程跑插件真实 `apply`，前后快照注册表 `HKCU\Environment\NO_PROXY`，要求存在性与值逐字一致。
+3. **端到端层**：注册表里没有 `NO_PROXY` 时，冷启动子进程跑 `apply`，要求子进程仍拿到完整厂商清单且注册表全程零变化 —— 证明直连能力与注册表完全无关。
+
+`package.json` 新增 `verify:no-registry` 脚本，`npm test` 链已纳入。实测 `verify:no-registry` 27/27 通过。

@@ -1,6 +1,6 @@
 {
   "name": "@dsh-external/dsh-vendor-bypass",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "让厂商 API 直连、不走 DevSidecar 本地代理：根治 dsh 的 Connection error. 与 workbuddy 502 (http 0)",
   "private": false,
   "type": "module",
@@ -26,7 +26,8 @@
     "verify": "node scripts/verify.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "verify:integration": "node scripts/verify-integration.mjs",
-    "test": "npm run verify && npm run verify:integration"
+    "test": "npm run verify && npm run verify:integration && npm run verify:no-registry",
+    "verify:no-registry": "node scripts/verify-no-registry.mjs"
   },
   "keywords": [
     "dsh",
